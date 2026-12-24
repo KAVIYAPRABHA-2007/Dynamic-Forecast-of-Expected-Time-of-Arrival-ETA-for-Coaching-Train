@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RailPredict - Train ETA Forecasting</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <nav class="navbar">
+        <h2>🚆 RailPredict</h2>
+        <div class="nav-links">
+            <a href="#home">Home</a>
+            <a href="#search">Train Search</a>
+            <a href="#dashboard">Dashboard</a>
+        </div>
+    </nav>
+
+    <section class="hero" id="home">
+        <p class="tagline">SMART RAILWAY MONITORING SYSTEM</p>
+        <h1>Dynamic Train ETA Forecasting System</h1>
+        <p>Monitor train status and forecast expected arrival time using railway data.</p>
+        <a href="#search" class="hero-btn">Search Train</a>
+    </section>
+
+    <section class="search-section" id="search">
+        <h2>Train Search</h2>
+        <p>Enter your five-digit train number</p>
+
+        <div class="search-box">
+            <input
+                type="text"
+                id="trainNumber"
+                maxlength="5"
+                inputmode="numeric"
+                placeholder="Enter Train Number"
+            >
+            <button id="searchButton" onclick="searchTrain()">
+                Search Train
+            </button>
+        </div>
+
+        <p id="message"></p>
+    </section>
+
+    <section class="dashboard" id="dashboard">
+        <h2>Live Train Dashboard</h2>
+
+        <div id="trainResult" class="result-container">
+            <p class="empty-message">
+                Search a train to view its details.
+            </p>
+        </div>
+    </section>
+
+    <footer>
+        © 2026 RailPredict | Dynamic Train ETA Forecasting System
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>

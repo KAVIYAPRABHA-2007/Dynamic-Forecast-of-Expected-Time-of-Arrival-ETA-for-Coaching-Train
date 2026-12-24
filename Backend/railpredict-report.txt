@@ -1,0 +1,367 @@
+﻿=== FILES ===
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\.gitignore
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\package-lock.json
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\package.json
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\server.js
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\config\apiConfig.js
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\controllers\trainController.js
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\routes\trainRoutes.js
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\services\delayService.js
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\services\etaService.js
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\services\predictionService.js
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\services\railRadarService.js
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\services\trainDataServices.js
+C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\utils\responseHandler.js
+=== CODE ===
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\package.json -----
+{
+  "name": "railpredict-backend",
+  "version": "1.0.0",
+  "description": "Dynamic Train ETA Prediction System",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "axios": "^1.23.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0"
+  }
+}
+
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\server.js -----
+require("dotenv").config();
+
+const express = require("express");
+const cors = require("cors");
+
+const trainRoutes = require("./routes/trainRoutes");
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+app.use("/api/trains", trainRoutes);
+
+app.get("/api/health", (req, res) => {
+    res.json({
+        success: true,
+        message: "RailPredict Backend is running"
+    });
+});
+
+const PORT = process.env.PORT || 5000;
+
+app.listen(PORT, () => {
+    console.log(`RailPredict Backend running on port ${PORT}`);
+});
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\config\apiConfig.js -----
+require("dotenv").config();
+
+const apiConfig = {
+    baseURL: "https://api.railradar.in/v1",
+    apiKey: process.env.RAILRADAR_API_KEY
+};
+
+module.exports = apiConfig;
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\controllers\trainController.js -----
+const railRadarService = require("../services/railRadarService");
+
+async function getTrainStatus(req, res) {
+    try {
+        const { trainNumber } = req.params;
+        const { date } = req.query;
+
+        if (!/^\d{5}$/.test(trainNumber)) {
+            return res.status(400).json({
+                success: false,
+                message: "Enter a valid 5-digit train number."
+            });
+        }
+
+        const result = await railRadarService.getLiveTrainStatus(
+            trainNumber,
+            date
+        );
+
+        const data = result.data;
+
+        return res.status(200).json({
+            success: true,
+            message: "Live train status fetched successfully.",
+
+            data: {
+                trainNumber: data.trainNumber,
+                trainName: data.trainName,
+                status: data.status,
+                isLive: data.isLive,
+                trackingMode: data.trackingMode,
+
+                currentLocation: data.currentLocation,
+                currentSpeed: data.currentLocation?.speedKmh,
+
+                delayMinutes: data.delayMinutes,
+
+                previousHalt: data.previousHalt,
+                nextHalt: data.nextHalt,
+
+                lastUpdatedAt: data.lastUpdatedAt,
+                route: data.route
+            },
+
+            meta: result.meta
+        });
+
+    } catch (error) {
+        console.error("Train Controller Error:", error.message);
+
+        return res.status(502).json({
+            success: false,
+            message: error.message
+        });
+    }
+}
+
+module.exports = { getTrainStatus };
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\routes\trainRoutes.js -----
+const express = require("express");
+const router = express.Router();
+
+const { getTrainStatus } = require("../controllers/trainController");
+
+// Get live train status
+router.get("/:trainNumber/live", getTrainStatus);
+
+module.exports = router;
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\services\delayService.js -----
+function calculateDelay(scheduledMinutes, actualMinutes) {
+
+    if (
+        scheduledMinutes == null ||
+        actualMinutes == null
+    ) {
+        return {
+            delayMinutes: null,
+            status: "Data unavailable"
+        };
+    }
+
+    const delayMinutes = actualMinutes - scheduledMinutes;
+
+    let status;
+
+    if (delayMinutes > 0) {
+        status = "Delayed";
+    } else if (delayMinutes < 0) {
+        status = "Early";
+    } else {
+        status = "On Time";
+    }
+
+    return {
+        delayMinutes,
+        status
+    };
+}
+
+module.exports = {
+    calculateDelay
+};
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\services\etaService.js -----
+function predictETA(
+    scheduledETAMinutes,
+    delayMinutes
+) {
+    if (
+        scheduledETAMinutes == null ||
+        delayMinutes == null
+    ) {
+        return {
+            predictedETA: null,
+            status: "Insufficient data"
+        };
+    }
+
+    const predictedMinutes =
+        scheduledETAMinutes + delayMinutes;
+
+    const hours = Math.floor(predictedMinutes / 60);
+    const minutes = predictedMinutes % 60;
+
+    return {
+        predictedETA:
+            `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`,
+
+        predictedETAMinutes: predictedMinutes,
+
+        status: "Prediction calculated"
+    };
+}
+
+module.exports = {
+    predictETA
+};
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\services\predictionService.js -----
+const { processTrainData } = require("./trainDataService");
+const { calculateDelay } = require("./delayService");
+const { predictETA } = require("./etaService");
+
+function buildPrediction(
+    rawTrainData,
+    scheduledArrivalMinutes,
+    actualArrivalMinutes
+) {
+    const train = processTrainData(rawTrainData);
+
+    const delay = calculateDelay(
+        scheduledArrivalMinutes,
+        actualArrivalMinutes
+    );
+
+    const eta = predictETA(
+        scheduledArrivalMinutes,
+        delay.delayMinutes
+    );
+
+    return {
+        train,
+        delay,
+        eta
+    };
+}
+
+module.exports = {
+    buildPrediction
+};
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\services\railRadarService.js -----
+const axios = require("axios");
+const apiConfig = require("../config/apiConfig");
+
+async function getLiveTrainStatus(trainNumber, date) {
+    if (!apiConfig.apiKey) {
+        throw new Error(
+            "RailRadar API key is missing. Check your .env file."
+        );
+    }
+
+    try {
+        const response = await axios.get(
+            `${apiConfig.baseURL}/trains/${trainNumber}/live`,
+            {
+                headers: {
+                    "Authorization": `Bearer ${apiConfig.apiKey}`
+                },
+
+                params: date ? { date } : {},
+
+                timeout: 15000
+            }
+        );
+
+        return response.data;
+
+    } catch (error) {
+        if (error.response) {
+            console.error(
+                "RailRadar Status:",
+                error.response.status
+            );
+
+            console.error(
+                "RailRadar Response:",
+                error.response.data
+            );
+
+            throw new Error(
+                `RailRadar API error: ${error.response.status} - ${
+                    error.response.data?.error?.message ||
+                    "Request failed"
+                }`
+            );
+        }
+
+        throw new Error(error.message);
+    }
+}
+
+module.exports = {
+    getLiveTrainStatus
+};
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\services\trainDataServices.js -----
+function processTrainData(data) {
+    return {
+        trainNumber: data.trainNumber || null,
+        trainName: data.trainName || null,
+
+        currentStation:
+            data.currentLocation?.stationName || null,
+
+        currentSpeed:
+            data.currentLocation?.speedKmh ?? null,
+
+        nextStation:
+            data.nextHalt?.stationName || null,
+
+        previousStation:
+            data.previousHalt?.stationName || null,
+
+        delayMinutes:
+            data.delayMinutes ?? null,
+
+        isLive:
+            data.isLive ?? false,
+
+        lastUpdatedAt:
+            data.lastUpdatedAt || null,
+
+        route:
+            Array.isArray(data.route) ? data.route : []
+    };
+}
+
+module.exports = {
+    processTrainData
+};
+
+----- C:\Users\Kaviya\Dynamic-Forecast-of-Expected-Time-of-Arrival-ETA-for-Coaching-Trains\Backend\utils\responseHandler.js -----
+function successResponse(res, message, data) {
+    return res.status(200).json({
+        success: true,
+        message,
+        data
+    });
+}
+
+function errorResponse(res, message, statusCode = 500) {
+    return res.status(statusCode).json({
+        success: false,
+        message
+    });
+}
+
+module.exports = {
+    successResponse,
+    errorResponse
+};
+=== GIT ===
+git : fatal: not a git repository (or any of the parent directories): .git
+At line:14 char:3
++   git ls-files
++   ~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (fatal: not a gi...ectories): .git:String) [], 
+    RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 

@@ -1,0 +1,33 @@
+{
+  "trains": [
+    {
+      "trainNumber": "12919",
+      "trainName": "Malwa SF Express",
+      "sourceStation": "Dr. Ambedkar Nagar",
+      "destinationStation": "Shri Mata Vaishno Devi Katra",
+      "stations": [
+        {
+          "stationCode": "MMCT",
+          "stationName": "Mumbai Central",
+          "sequence": 1,
+          "scheduledArrival": null,
+          "scheduledDeparture": "10:25"
+        },
+        {
+          "stationCode": "NSZ",
+          "stationName": "Nishatpura",
+          "sequence": 43,
+          "scheduledArrival": "16:40",
+          "scheduledDeparture": "16:42"
+        },
+        {
+          "stationCode": "BAQ",
+          "stationName": "Ganj Basoda",
+          "sequence": 55,
+          "scheduledArrival": "18:31",
+          "scheduledDeparture": "18:33"
+        }
+      ]
+    }
+  ]
+}
